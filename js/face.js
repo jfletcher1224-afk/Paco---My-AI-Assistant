@@ -243,6 +243,7 @@ export function createFace(canvas) {
   let cols = 0;
   let rows = 0;
   let chars = [];
+  let noise = new Float32Array(0); // fixed random value per digit, for the dissolving edges
   let cssW = 0;
   let cssH = 0;
   let image = null;   // the pixels of the face, written directly each frame
@@ -279,6 +280,7 @@ export function createFace(canvas) {
     cols = Math.ceil(cssW / CELL_W);
     rows = Math.ceil(cssH / CELL_H);
     chars = Array.from({ length: cols * rows }, randomBit);
+    noise = Float32Array.from({ length: cols * rows }, Math.random);
     image = ctx.createImageData(cssW, cssH);
     if (!glyphs) glyphs = makeGlyphs();
 
@@ -508,20 +510,51 @@ export function createFace(canvas) {
     }
   }
 
-  // Color and opacity for each brightness level, from the current mood.
+  // Color and opacity for each brightness level, from the current mood:
+  // deep tinted shadows rising to a near-white glow.
   function palette() {
     const out = [];
     for (let i = 0; i < LEVELS; i++) {
       const b = i / (LEVELS - 1);
-      const whiten = Math.pow(b, 1.5) * 0.78; // stays blue-white instead of washing out to gray
-      out.push({
-        r: tint[0] + (255 - tint[0]) * whiten,
-        g: tint[1] + (255 - tint[1]) * whiten,
-        b: tint[2] + (255 - tint[2]) * whiten,
-        a: 0.12 + 0.88 * b,
-      });
+      const t = Math.pow(b, 0.9);
+      // Shadows are a deep version of the mood color, midtones are the color
+      // itself, and only the brightest highlights go white.
+      const mix = (v) => (t < 0.62
+        ? v * 0.3 + (v - v * 0.3) * (t / 0.62)
+        : v + (255 - v) * 0.95 * ((t - 0.62) / 0.38));
+      out.push({ r: mix(tint[0]), g: mix(tint[1]), b: mix(tint[2]), a: 0.16 + 0.84 * b });
     }
     return out;
+  }
+
+  // ---------- Glitch streaks ----------
+  const glitches = [];
+  let nextGlitch = 0;
+  function updateGlitches(now) {
+    for (let k = glitches.length - 1; k >= 0; k--) if (now > glitches[k].until) glitches.splice(k, 1);
+    if (now > nextGlitch && rows > 10) {
+      const calm = state === 'idle' || state === 'listening';
+      const burst = 1 + (Math.random() < 0.25 ? 2 : 0);
+      for (let k = 0; k < burst; k++) {
+        const side = Math.random() < 0.5;
+        const len = 6 + ((Math.random() * cols * 0.3) | 0);
+        glitches.push({
+          row: 4 + ((Math.random() * (rows - 12)) | 0),
+          h: Math.random() < 0.3 ? 2 : 1,
+          shift: Math.round((Math.random() - 0.5) * 10),
+          from: side ? 0 : cols - len,
+          to: side ? len : cols,
+          until: now + 80 + Math.random() * 220,
+        });
+      }
+      const gap = state === 'error' ? 250 : state === 'thinking' ? 450 : calm ? 2200 : 1300;
+      nextGlitch = now + gap * (0.5 + Math.random());
+    }
+  }
+  // Rows caught in a glitch slide sideways.
+  function glitchShift(r) {
+    for (const g of glitches) if (r >= g.row && r < g.row + g.h) return g.shift;
+    return 0;
   }
 
   function draw() {
@@ -609,36 +642,77 @@ export function createFace(canvas) {
     const colors = palette();
     const data = image.data;
     data.fill(0);
+    const now = performance.now();
+    updateGlitches(now);
+
+    const putCell = (c, r, b, bit) => {
+      if (c < 0 || c >= cols || r < 0 || r >= rows) return;
+      const col = colors[Math.max(0, Math.min(LEVELS - 1, Math.round(b * (LEVELS - 1))))];
+      const glyph = glyphs[bit === '1' ? 1 : 0];
+      const x0 = c * CELL_W;
+      const y0 = r * CELL_H;
+      for (let gy = 0; gy < CELL_H; gy++) {
+        const py = y0 + gy;
+        if (py >= cssH) break;
+        for (let gx = 0; gx < CELL_W; gx++) {
+          const px = x0 + gx;
+          if (px >= cssW) break;
+          const a = glyph[gy * CELL_W + gx] * col.a;
+          const o = (py * cssW + px) * 4;
+          // dark backing (3, 6, 12) blended with the glowing digit
+          data[o] = 3 + (col.r - 3) * a;
+          data[o + 1] = 6 + (col.g - 6) * a;
+          data[o + 2] = 12 + (col.b - 12) * a;
+          data[o + 3] = 245;
+        }
+      }
+    };
+
+    // Where does the head start? The top of it dissolves into loose digits.
+    let topRow = rows;
+    for (let r = 0; r < rows && topRow === rows; r++) {
+      let n = 0;
+      for (let c = 0; c < cols; c++) if (cover[r * cols + c] > 0.5) n++;
+      if (n > 3) topRow = r;
+    }
+    const DISSOLVE_ROWS = 16;
+
     for (let r = 0; r < rows; r++) {
       const fade = 1 - smooth(0.8, 0.98, r / rows); // the bust fades out at the bottom edge
+      const shift = glitchShift(r);
       for (let c = 0; c < cols; c++) {
         const i = r * cols + c;
-        if (cover[i] < 0.25) continue;
+        const n = noise[i];
+        if (cover[i] < 0.25) {
+          // A few loose digits drift off the edge of the head, like sparks.
+          const near = Math.max(cover[Math.max(0, i - 2)], cover[Math.min(count - 1, i + 2)], cover[Math.max(0, i - cols * 2)]);
+          if (near > 0.6 && n < 0.07) putCell(c + shift, r, 0.25 + n * 4, chars[i]);
+          continue;
+        }
         let b = Math.min(1, lums[i] / smoothWhite);
         b = Math.max(0, (b - 0.03) / 0.97);
         // Skin is never pitch black; only the inside of the mouth and the pupils are.
-        if (raw[i] > 0.07) b = 0.1 + 0.9 * Math.pow(b, 1.2);
+        if (raw[i] > 0.07) b = 0.1 + 0.9 * Math.pow(b, 1.0);
         if (cover[i] < 0.95) b = Math.max(b, 0.55); // glowing outline
         b *= fade;
         if (b < 0.03) continue;
-        const col = colors[Math.round(b * (LEVELS - 1))];
-        const glyph = glyphs[chars[i] === '1' ? 1 : 0];
-        const x0 = c * CELL_W;
-        const y0 = r * CELL_H;
-        for (let gy = 0; gy < CELL_H; gy++) {
-          const py = y0 + gy;
-          if (py >= cssH) break;
-          for (let gx = 0; gx < CELL_W; gx++) {
-            const px = x0 + gx;
-            if (px >= cssW) break;
-            const a = glyph[gy * CELL_W + gx] * col.a;
-            const o = (py * cssW + px) * 4;
-            // dark backing (3, 6, 12) blended with the glowing digit
-            data[o] = 3 + (col.r - 3) * a;
-            data[o + 1] = 6 + (col.g - 6) * a;
-            data[o + 2] = 12 + (col.b - 12) * a;
-            data[o + 3] = 245;
-          }
+        // The top of the head breaks apart into noise, and the edges flake away.
+        const depth = (r - topRow) / DISSOLVE_ROWS;
+        if (depth < 1 && n < (1 - depth) * 0.95) {
+          if (n < (1 - depth) * 0.5) continue;
+          b *= 0.45;
+        }
+        if (cover[i] < 0.95 && n < 0.35) continue;
+        putCell(c + shift, r, b, chars[i]);
+      }
+    }
+
+    // Horizontal glitch streaks, like a bad video signal.
+    for (const g of glitches) {
+      for (let k = 0; k < g.h; k++) {
+        for (let c = g.from; c < g.to; c++) {
+          const j = (g.row + k) * cols + c;
+          if (cover[j] < 0.25) putCell(c, g.row + k, 0.7 + 0.3 * noise[j], chars[j]);
         }
       }
     }

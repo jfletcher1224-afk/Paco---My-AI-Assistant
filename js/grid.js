@@ -7,10 +7,10 @@ export const FONT = '9.5px Consolas, "Courier New", monospace';
 
 // Color of the digits for each of Paco's states.
 export const TINTS = {
-  idle: [120, 175, 205],
-  listening: [110, 200, 235],
+  idle: [88, 150, 245],
+  listening: [80, 185, 255],
   thinking: [255, 179, 71],
-  speaking: [150, 215, 240],
+  speaking: [115, 190, 255],
   error: [255, 90, 90],
 };
 
