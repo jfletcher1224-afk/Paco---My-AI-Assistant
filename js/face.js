@@ -6,10 +6,15 @@
 // digits. The head still blinks, looks around, nods and moves its mouth.
 
 import * as THREE from 'three';
-import { CELL_W, CELL_H, FONT, FLICKER, TINTS, randomBit, blendTint } from './grid.js';
+import { FLICKER, TINTS, randomBit, blendTint } from './grid.js';
 
-const SUPERSAMPLE = 3;  // render 2x2 pixels per digit and average them
-const LEVELS = 14;      // brightness steps, drawn in batches for speed
+// The face uses much finer digits than the background, so it reads as a
+// smooth, lit face made of tiny 0s and 1s.
+const CELL_W = 5;       // px between columns
+const CELL_H = 7;       // px between rows
+const FACE_FONT = 'bold 8px Consolas, "Courier New", monospace';
+const SUPERSAMPLE = 2;  // render 2x2 pixels per digit and average them
+const LEVELS = 16;      // brightness steps
 
 // ---------- The 3D head ----------
 //
@@ -23,7 +28,7 @@ const LIP_Y = 0.27;    // height of the lip line on the scan
 const CENTER_X = -0.11; // the face is a touch off-center in the scan
 const HINGE = new THREE.Vector3(CENTER_X, 0.8, -1.3); // where the jaw pivots
 const NECK = new THREE.Vector3(-0.1, -1.0, -0.5);      // where the head pivots
-const MAX_JAW = 0.12;  // radians the jaw swings at full "ah"
+const MAX_JAW = 0.095;  // radians the jaw swings at full "ah"
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -139,7 +144,7 @@ function bakeShadows(scan) {
     const nx = scan.normals[i * 3], ny = scan.normals[i * 3 + 1], nz = scan.normals[i * 3 + 2];
     const cav = (m) => (m[i * 3] - scan.rest[i * 3]) * nx + (m[i * 3 + 1] - scan.rest[i * 3 + 1]) * ny + (m[i * 3 + 2] - scan.rest[i * 3 + 2]) * nz;
     const c = cav(fine) * 1.0 + cav(broad) * 0.5; // positive = a dip
-    const ao = c > 0 ? 1 - Math.min(1, c / 0.16) * 0.9 : Math.min(1.12, 1 - c * 0.3);
+    const ao = c > 0 ? 1 - Math.min(1, c / 0.22) * 0.7 : Math.min(1.1, 1 - c * 0.25);
     colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = ao;
   }
   return colors;
@@ -180,13 +185,14 @@ async function buildHead() {
   // Shapes laid on the skin.
   const mouthDark = makePatch(28, 6, 0x000000);
   const teeth = makePatch(28, 1, 0xc8c8c8);
-  const sclera = [makePatch(14, 4, 0xcfcfcf), makePatch(14, 4, 0xcfcfcf)];
-  const iris = [makePatch(10, 4, 0x000000), makePatch(10, 4, 0x000000)];
+  const sclera = [makePatch(14, 4, 0xffffff), makePatch(14, 4, 0xffffff)];
+  const iris = [makePatch(10, 4, 0x1c1c1c), makePatch(10, 4, 0x1c1c1c)];
   const face = new THREE.Group(); // moves with the head
   face.matrixAutoUpdate = false;
   face.add(mouthDark.mesh, teeth.mesh, ...sclera.map((e) => e.mesh), ...iris.map((e) => e.mesh));
-  const brows = [makePatch(12, 1, 0x666666), makePatch(12, 1, 0x666666)];
-  face.add(brows[0].mesh, brows[1].mesh);
+  const brows = [makePatch(12, 1, 0x6e6e6e), makePatch(12, 1, 0x6e6e6e)];
+  const lashes = [makePatch(14, 1, 0x161616), makePatch(14, 1, 0x161616)];
+  face.add(brows[0].mesh, brows[1].mesh, lashes[0].mesh, lashes[1].mesh);
   const root = new THREE.Group();
   root.add(mesh, face);
 
@@ -196,7 +202,7 @@ async function buildHead() {
   ];
 
   return {
-    root, mesh, geo, face, mouthDark, teeth, sclera, iris, brows, eyeRest,
+    root, mesh, geo, face, mouthDark, teeth, sclera, iris, brows, lashes, eyeRest,
     rest, jawWeight, mouthZone, headWeight, zMouth, zEyes, pos,
   };
 }
@@ -215,14 +221,14 @@ export function createFace(canvas) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 60);
-  camera.position.set(-0.1, 1.3, 9.5);
-  camera.lookAt(-0.1, 1.3, 0);
+  camera.position.set(-0.1, 1.5, 10.6);
+  camera.lookAt(-0.1, 1.5, 0);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.1));
-  const key = new THREE.DirectionalLight(0xffffff, 2.3);
-  key.position.set(-3.2, 2.6, 3.4); // from the upper left, so features cast shadows
+  scene.add(new THREE.AmbientLight(0xffffff, 0.13));
+  const key = new THREE.DirectionalLight(0xffffff, 2.7);
+  key.position.set(-4.2, 2.2, 2.8); // from the upper left, so features cast shadows
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xffffff, 0.22);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.3);
   fill.position.set(3, -0.5, 3);
   scene.add(fill);
   // A light from behind outlines the head, like a glowing edge.
@@ -233,34 +239,48 @@ export function createFace(canvas) {
   let parts = null; // the head, once its scan has loaded
   buildHead().then((p) => { parts = p; scene.add(p.root); });
 
-  // ---------- Layout: line the digits up with the background grid ----------
+  // ---------- Layout ----------
   let cols = 0;
   let rows = 0;
-  let offsetX = 0;
-  let offsetY = 0;
   let chars = [];
-  let noise = new Float32Array(0); // fixed random value per digit, for the halftone look
   let cssW = 0;
   let cssH = 0;
+  let image = null;   // the pixels of the face, written directly each frame
+  let glyphs = null;  // tiny bitmaps of "0" and "1"
+
+  function makeGlyphs() {
+    const c = document.createElement('canvas');
+    c.width = CELL_W;
+    c.height = CELL_H;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    return ['0', '1'].map((ch) => {
+      g.clearRect(0, 0, CELL_W, CELL_H);
+      g.font = FACE_FONT;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#fff';
+      g.strokeStyle = '#fff';
+      g.lineWidth = 0.6;
+      g.strokeText(ch, CELL_W / 2, CELL_H / 2 + 0.5); // slightly heavier digits glow brighter
+      g.fillText(ch, CELL_W / 2, CELL_H / 2 + 0.5);
+      const d = g.getImageData(0, 0, CELL_W, CELL_H).data;
+      const alpha = new Float32Array(CELL_W * CELL_H);
+      for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3] / 255;
+      return alpha;
+    });
+  }
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    cssW = rect.width || 1;
-    cssH = rect.height || 1;
-    canvas.width = cssW * ratio;
-    canvas.height = cssH * ratio;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-
-    // Where the background grid's cells fall inside this canvas.
-    const pageX = rect.left + window.scrollX;
-    const pageY = rect.top + window.scrollY;
-    offsetX = -(((pageX % CELL_W) + CELL_W) % CELL_W);
-    offsetY = -(((pageY % CELL_H) + CELL_H) % CELL_H);
-    cols = Math.ceil((cssW - offsetX) / CELL_W);
-    rows = Math.ceil((cssH - offsetY) / CELL_H);
+    cssW = Math.max(1, Math.round(rect.width || 1));
+    cssH = Math.max(1, Math.round(rect.height || 1));
+    canvas.width = cssW;
+    canvas.height = cssH;
+    cols = Math.ceil(cssW / CELL_W);
+    rows = Math.ceil(cssH / CELL_H);
     chars = Array.from({ length: cols * rows }, randomBit);
-    noise = Float32Array.from({ length: cols * rows }, Math.random);
+    image = ctx.createImageData(cssW, cssH);
+    if (!glyphs) glyphs = makeGlyphs();
 
     const w = cols * SUPERSAMPLE;
     const h = rows * SUPERSAMPLE;
@@ -273,7 +293,6 @@ export function createFace(canvas) {
   }
   new ResizeObserver(resize).observe(canvas);
   window.addEventListener('resize', resize);
-  window.addEventListener('scroll', resize, { passive: true });
   resize();
 
   // ---------- Animation state ----------
@@ -448,7 +467,7 @@ export function createFace(canvas) {
     parts.teeth.mesh.visible = showTeeth > 0.01;
 
     // Eyes.
-    const openness = 0.17 * lid * (state === 'error' ? 0.8 : 1) * (state === 'thinking' ? 0.9 : 1);
+    const openness = 0.21 * lid * (state === 'error' ? 0.8 : 1) * (state === 'thinking' ? 0.9 : 1);
     for (let k = 0; k < 2; k++) {
       const eye = parts.eyeRest[k];
       const inner = k === 0 ? 1 : -1; // which way is toward the nose
@@ -460,15 +479,22 @@ export function createFace(canvas) {
         const y = ey(u) + (v >= 0 ? v * openness * 0.75 : v * openness * 0.25) * almond(u);
         return [x, y, parts.zEyes(x, y) + 0.04];
       });
-      const ir = 0.085;
+      const ir = 0.1;
       const icx = eye.cx + pose.gx * 0.14;
       const icy = ey(0) + openness * 0.22 + pose.gy * 0.02;
-      const iry = Math.min(ir, Math.max(0.005, openness * 0.42));
+      const iry = Math.min(ir, Math.max(0.005, openness * 0.5));
       setPatch(parts.iris[k], (u, v) => {
         const a = Math.atan2(v, u), r = Math.min(1, Math.hypot(u, v));
         const x = icx + Math.cos(a) * r * ir;
         const y = icy + Math.sin(a) * r * iry;
         return [x, y, parts.zEyes(x, y) + 0.055];
+      });
+      // Dark lash line along the top of the eye: this is what makes it read as an eye.
+      setPatch(parts.lashes[k], (u, v) => {
+        const x = eye.cx + u * eye.hw * 1.04;
+        const top = ey(u) + openness * 0.75 * almond(u);
+        const y = top + 0.015 - ((v + 1) / 2) * 0.065;
+        return [x, y, parts.zEyes(x, y) + 0.06];
       });
       parts.iris[k].mesh.visible = parts.sclera[k].mesh.visible = openness > 0.012;
       const brow = parts.brows[k];
@@ -482,38 +508,37 @@ export function createFace(canvas) {
     }
   }
 
-  // Precomputed colors for each brightness level.
+  // Color and opacity for each brightness level, from the current mood.
   function palette() {
     const out = [];
     for (let i = 0; i < LEVELS; i++) {
       const b = i / (LEVELS - 1);
-      const whiten = Math.pow(b, 1.6) * 0.9;
-      const c = tint.map((v) => Math.round(v + (255 - v) * whiten));
-      out.push(`rgba(${c[0]},${c[1]},${c[2]},${(0.06 + 0.94 * b).toFixed(3)})`);
+      const whiten = Math.pow(b, 1.5) * 0.78; // stays blue-white instead of washing out to gray
+      out.push({
+        r: tint[0] + (255 - tint[0]) * whiten,
+        g: tint[1] + (255 - tint[1]) * whiten,
+        b: tint[2] + (255 - tint[2]) * whiten,
+        a: 0.12 + 0.88 * b,
+      });
     }
     return out;
   }
 
   function draw() {
+    if (!parts) { ctx.clearRect(0, 0, cssW, cssH); return; }
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
     renderer.readRenderTargetPixels(target, 0, 0, target.width, target.height, pixels);
     renderer.setRenderTarget(null);
 
-    ctx.clearRect(0, 0, cssW, cssH);
-    ctx.font = FONT;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-
     const w = target.width;
-    if (!parts) { ctx.clearRect(0, 0, cssW, cssH); return; }
-    const buckets = Array.from({ length: LEVELS }, () => []);
-    const covered = [];
     const n = SUPERSAMPLE * SUPERSAMPLE;
+    const count = cols * rows;
 
     // Pass 1: how bright is each digit's patch of the render, and how much of it is head?
-    const lums = new Float32Array(cols * rows);
-    const cover = new Float32Array(cols * rows);
+    const lums = new Float32Array(count);
+    const raw = new Float32Array(count);
+    const cover = new Float32Array(count);
     const hist = new Uint32Array(64);
     let counted = 0;
     for (let r = 0; r < rows; r++) {
@@ -531,22 +556,20 @@ export function createFace(canvas) {
         const i = r * cols + c;
         cover[i] = alpha / n / 255;
         // The render is in linear light; gamma-correct it so it looks right.
-        lums[i] = Math.pow(Math.min(1, lum / n / 255), 1 / 2.2);
-        if (cover[i] >= 0.95) { hist[Math.min(63, (lums[i] * 63) | 0)]++; counted++; }
+        raw[i] = lums[i] = Math.pow(Math.min(1, lum / n / 255), 1 / 2.2);
       }
     }
-    // Local contrast: push each digit away from the average of its
-    // neighbors. This is what makes eyes, nostrils and lips stand out.
-    const R = 4;
-    const tmpA = new Float32Array(cols * rows);
-    const tmpC = new Float32Array(cols * rows);
-    const blurA = new Float32Array(cols * rows);
-    const blurC = new Float32Array(cols * rows);
+
+    // Local contrast: push each digit a little away from the average of its
+    // neighbors, so eyes, nostrils and lips stand out without hollowing the face.
+    const R = 6;
+    const tmpA = new Float32Array(count);
+    const tmpC = new Float32Array(count);
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         let sa = 0, sc = 0;
         for (let k = Math.max(0, c - R); k <= Math.min(cols - 1, c + R); k++) {
-          sa += lums[r * cols + k] * cover[r * cols + k];
+          sa += raw[r * cols + k] * cover[r * cols + k];
           sc += cover[r * cols + k];
         }
         tmpA[r * cols + c] = sa; tmpC[r * cols + c] = sc;
@@ -554,25 +577,21 @@ export function createFace(canvas) {
     }
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
+        const i = r * cols + c;
+        if (cover[i] < 0.95) continue;
         let sa = 0, sc = 0;
         for (let k = Math.max(0, r - R); k <= Math.min(rows - 1, r + R); k++) {
           sa += tmpA[k * cols + c];
           sc += tmpC[k * cols + c];
         }
-        blurA[r * cols + c] = sa; blurC[r * cols + c] = sc;
+        if (sc < 1) continue;
+        lums[i] = Math.min(1.2, Math.max(0, raw[i] + 0.7 * (raw[i] - sa / sc)));
       }
     }
-    for (let i = 0; i < cols * rows; i++) {
-      if (cover[i] < 0.95 || blurC[i] < 1) continue;
-      const local = blurA[i] / blurC[i];
-      lums[i] = Math.min(1.2, Math.max(0, lums[i] + 1.0 * (lums[i] - local)));
-    }
-    // Rebuild the brightness histogram on the sharpened values.
-    hist.fill(0);
-    counted = 0;
-    for (let i = 0; i < cols * rows; i++) {
+    for (let i = 0; i < count; i++) {
       if (cover[i] >= 0.95) { hist[Math.min(63, (Math.min(1, lums[i]) * 63) | 0)]++; counted++; }
     }
+
     // Scale so the brightest spots of the face are about full brightness,
     // whatever the lighting happens to give.
     let white = 1;
@@ -580,41 +599,50 @@ export function createFace(canvas) {
       let acc = 0;
       for (let k = 63; k >= 0; k--) {
         acc += hist[k];
-        if (acc > counted * 0.04) { white = Math.max(0.35, (k + 1) / 63); break; }
+        if (acc > counted * 0.015) { white = Math.max(0.35, (k + 1) / 63); break; }
       }
     }
     smoothWhite = lerp(smoothWhite, white, 0.08);
 
-    // Pass 2: turn each digit's brightness into a brightness level.
+    // Pass 2: write the face's pixels. Each covered digit gets a dark square
+    // (hiding the background digits) with a glowing 0 or 1 on top.
+    const colors = palette();
+    const data = image.data;
+    data.fill(0);
     for (let r = 0; r < rows; r++) {
+      const fade = 1 - smooth(0.8, 0.98, r / rows); // the bust fades out at the bottom edge
       for (let c = 0; c < cols; c++) {
         const i = r * cols + c;
         if (cover[i] < 0.25) continue;
         let b = Math.min(1, lums[i] / smoothWhite);
-        b = Math.pow(Math.max(0, (b - 0.04) / 0.96), 0.85); // lift the mid-tones
-        if (cover[i] < 0.95) b = Math.max(b, 0.5); // glowing outline
-        // The bust fades out toward the bottom edge instead of ending in a hard line.
-        b *= 1 - smooth(0.78, 0.97, r / rows);
+        b = Math.max(0, (b - 0.03) / 0.97);
+        // Skin is never pitch black; only the inside of the mouth and the pupils are.
+        if (raw[i] > 0.07) b = 0.1 + 0.9 * Math.pow(b, 1.2);
+        if (cover[i] < 0.95) b = Math.max(b, 0.55); // glowing outline
+        b *= fade;
         if (b < 0.03) continue;
-        covered.push(i);
-        // Halftone: shadows get sparse digits, highlights get a full dense field.
-        if (b < 0.4 && noise[i] > (b / 0.4) * 0.9 + 0.1) continue;
-        buckets[Math.round(b * (LEVELS - 1))].push(i);
+        const col = colors[Math.round(b * (LEVELS - 1))];
+        const glyph = glyphs[chars[i] === '1' ? 1 : 0];
+        const x0 = c * CELL_W;
+        const y0 = r * CELL_H;
+        for (let gy = 0; gy < CELL_H; gy++) {
+          const py = y0 + gy;
+          if (py >= cssH) break;
+          for (let gx = 0; gx < CELL_W; gx++) {
+            const px = x0 + gx;
+            if (px >= cssW) break;
+            const a = glyph[gy * CELL_W + gx] * col.a;
+            const o = (py * cssW + px) * 4;
+            // dark backing (3, 6, 12) blended with the glowing digit
+            data[o] = 3 + (col.r - 3) * a;
+            data[o + 1] = 6 + (col.g - 6) * a;
+            data[o + 2] = 12 + (col.b - 12) * a;
+            data[o + 3] = 245;
+          }
+        }
       }
     }
-
-    // Hide the background digits under the face, then draw the face digits.
-    ctx.fillStyle = '#03060c';
-    for (const i of covered) {
-      ctx.fillRect(offsetX + (i % cols) * CELL_W, offsetY + Math.floor(i / cols) * CELL_H, CELL_W, CELL_H);
-    }
-    const colors = palette();
-    for (let level = 0; level < LEVELS; level++) {
-      ctx.fillStyle = colors[level];
-      for (const i of buckets[level]) {
-        ctx.fillText(chars[i], offsetX + (i % cols) * CELL_W, offsetY + Math.floor(i / cols) * CELL_H);
-      }
-    }
+    ctx.putImageData(image, 0, 0);
   }
 
   function frame(now) {

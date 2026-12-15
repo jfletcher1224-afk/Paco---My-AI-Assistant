@@ -104,7 +104,7 @@ Hermes saves what it learns as **skills** in the `skills` folder inside your Her
 
 ## Changing his look
 
-The face is a real 3D head scan (`assets/head.bin`). `js/face.js` bends it every frame: the jaw swings open, the lips stretch or purse, the eyes blink. The eyes, brows and the dark inside of the mouth are shapes laid on the skin. Lighting, contrast and the halftone look are in `draw()`. Colors for each mood are in `js/grid.js`, and the digit size is there too.
+The face is a real 3D head scan (`assets/head.bin`). `js/face.js` bends it every frame: the jaw swings open, the lips stretch or purse, the eyes blink. The eyes, brows and the dark inside of the mouth are shapes laid on the skin. The face uses much finer digits than the background: `CELL_W` and `CELL_H` at the top of `js/face.js` set the grain (smaller numbers mean finer and slower). Lighting is in `createFace()`, contrast and brightness are in `draw()`. Colors for each mood and the background's digit size are in `js/grid.js`.
 
 The scan is bald with no facial hair. To change it, swap in another head model or add shapes in `buildHead()`.
 
