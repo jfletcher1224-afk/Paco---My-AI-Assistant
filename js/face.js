@@ -234,8 +234,8 @@ export function createFace(canvas) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 60);
-  camera.position.set(-0.1, 1.5, 10.6);
-  camera.lookAt(-0.1, 1.5, 0);
+  camera.position.set(-0.1, 1.72, 10.6);
+  camera.lookAt(-0.1, 1.72, 0);
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.13));
   const key = new THREE.DirectionalLight(0xffffff, 2.7);
@@ -602,15 +602,6 @@ export function createFace(canvas) {
       }
     };
 
-    // Where does the head start? The top of it dissolves into loose digits.
-    let topRow = rows;
-    for (let r = 0; r < rows && topRow === rows; r++) {
-      let n = 0;
-      for (let c = 0; c < cols; c++) if (cover[r * cols + c] > 0.5) n++;
-      if (n > 3) topRow = r;
-    }
-    const DISSOLVE_ROWS = 16;
-
     for (let r = 0; r < rows; r++) {
       const fade = 1 - smooth(0.8, 0.98, r / rows); // the bust fades out at the bottom edge
       const shift = glitchShift(r);
@@ -630,13 +621,7 @@ export function createFace(canvas) {
         if (cover[i] < 0.95) b = Math.max(b, 0.55); // glowing outline
         b *= fade;
         if (b < 0.03) continue;
-        // The top of the head breaks apart into noise, and the edges flake away.
-        const depth = (r - topRow) / DISSOLVE_ROWS;
-        if (depth < 1 && n < (1 - depth) * 0.95) {
-          if (n < (1 - depth) * 0.5) continue;
-          b *= 0.45;
-        }
-        if (cover[i] < 0.95 && n < 0.35) continue;
+        if (cover[i] < 0.95 && n < 0.35) continue; // the very edge flakes a little
         putCell(c + shift, r, b, chars[i]);
       }
     }
