@@ -24,7 +24,7 @@ function headers() {
 
 function connectionHelp(url) {
   return `Can't reach Hermes at ${url}. Make sure "hermes gateway" is running and that `
-    + `API_SERVER_CORS_ORIGINS in ~/.hermes/.env includes ${location.origin}.`;
+    + `API_SERVER_CORS_ORIGINS in your Hermes .env (%LOCALAPPDATA%\\hermes on Windows) includes ${location.origin}.`;
 }
 
 async function errorFrom(res) {

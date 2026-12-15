@@ -47,7 +47,7 @@
       <label for="hermesUrl">Hermes address</label>
       <input id="hermesUrl" type="text" placeholder="http://127.0.0.1:8642" autocomplete="off" />
       <label for="hermesKey">Hermes API key</label>
-      <input id="hermesKey" type="password" placeholder="the API_SERVER_KEY from ~/.hermes/.env" autocomplete="off" />
+      <input id="hermesKey" type="password" placeholder="the API_SERVER_KEY from your Hermes .env" autocomplete="off" />
       <label for="agentName">Agent name</label>
       <input id="agentName" type="text" placeholder="hermes-agent" autocomplete="off" />
       <p class="hint">Stored only in this browser. Leave the agent name as hermes-agent unless you set up a separate Hermes profile for Paco.</p>
@@ -74,7 +74,7 @@
   <div id="skillsOverlay" class="overlay hidden">
     <div class="panel">
       <h2>Paco's skills</h2>
-      <p class="hint">Hermes writes new skills for itself as it learns how to do things for you. They live in ~/.hermes/skills on your computer.</p>
+      <p class="hint">Hermes writes new skills for itself as it learns how to do things for you. They live in the skills folder inside your Hermes folder (%LOCALAPPDATA%\hermes on Windows, ~/.hermes on Mac/Linux).</p>
       <ul id="skillsList"></ul>
       <div class="actions">
         <button id="closeSkills" class="secondary">CLOSE</button>
