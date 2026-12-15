@@ -300,6 +300,13 @@ export async function speak(text, { onWarning } = {}) {
     } catch (err) {
       if (onWarning) onWarning(`${err.message}. Using the browser voice instead.`);
     }
+  } else if (elevenKey || elevenVoice) {
+    // Only half of the ElevenLabs setup is filled in: say so instead of silently using the browser voice.
+    if (onWarning) {
+      onWarning(elevenVoice
+        ? 'ElevenLabs needs an API key as well as the voice ID. Paste your key in Settings. Using the browser voice for now.'
+        : 'ElevenLabs needs a voice ID as well as the API key. Paste the voice ID in Settings. Using the browser voice for now.');
+    }
   }
   await speakWithBrowser(text);
 }
