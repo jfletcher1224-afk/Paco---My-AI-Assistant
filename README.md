@@ -84,6 +84,10 @@ No browser has a Mexican American English voice, so the free built-in voices wil
 
 With ElevenLabs, the lip sync uses ElevenLabs' timing for each letter, so the mouth matches the voice exactly. With browser voices, Paco times the mouth from word boundaries instead, which is close but not exact.
 
+## Updating Paco
+
+Double-click `update-paco.bat`. It downloads the latest version from GitHub over your copy (no Git needed), then refresh the page with Ctrl+F5. Your key and settings stay, because the browser keeps them.
+
 ## Self-improvement
 
 Hermes saves what it learns as **skills** in the `skills` folder inside your Hermes folder. Click 🧠 in Paco to see them. Self-written skills can be wrong, so glance at them now and then. Hermes's own docs cover how to review, edit, or require approval for new skills.
