@@ -77,7 +77,7 @@ Hold the mic button and talk. Use Chrome or Edge: other browsers don't support v
 
 Three ways to add a picture: tap the 📎 button, paste with **Ctrl+V** (on Windows, press Win+Shift+S, drag a box around what you want, then paste into Paco), or drag an image file onto the page. Little thumbnails appear above the text box; click the ✕ on one to remove it. Then type or hold the mic and say what you want ("what's wrong with this error?"). The pictures go along with that message and the tray empties. You can send up to 4 at once, and if you send a picture with no words, Paco is told to describe it.
 
-Paco shrinks each picture before sending (longest side 1600 pixels, saved as JPG), because Hermes refuses requests over 10 MB. Hermes then passes the pictures to whichever AI model it's set to use. If that model can't see images, Hermes will say so, and Paco shows its message; pick a model with vision in Hermes (`hermes model`) to fix it.
+Paco shrinks each picture before sending (longest side 1600 pixels, saved as JPG), because Hermes refuses requests over 10 MB. Hermes then passes the pictures to whichever AI model it's set to use. If that model can't see images, Hermes tries to describe them with its own vision tool first, which depends on how your Hermes is set up. If Paco says he can't see the picture, switch Hermes to a model that supports images with `hermes model`.
 
 ## The accent
 
