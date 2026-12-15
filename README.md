@@ -17,6 +17,7 @@ His brain is **[Hermes Agent](https://github.com/NousResearch/hermes-agent)** by
 | `js/hermes.js` | Talks to Hermes's API server |
 | `js/face.js` | The face: a 3D head rendered as brighter and darker digits |
 | `js/lipsync.js` | Turns letters into mouth shapes ("ah", "ee", "oo", lips closed for m/b/p…) |
+| `js/attach.js` | Adding pictures and screenshots (button, paste, drag and drop) and shrinking them before they're sent |
 | `js/voice.js` | Listening (browser speech recognition) and talking (ElevenLabs or browser voices) |
 | `js/rain.js`, `js/grid.js` | The background grid of digits |
 | `hermes/SOUL.md` | Paco's personality, for Hermes |
@@ -71,6 +72,12 @@ Double-click `start-paco.bat` on Windows, or run `./start-paco.sh` on Mac or Lin
 In Paco, click ⚙ and paste the same `API_SERVER_KEY` into **Hermes API key**. Click **SAVE & TEST**. You should see "Connected to Hermes."
 
 Hold the mic button and talk. Use Chrome or Edge: other browsers don't support voice input.
+
+## Showing Paco pictures and screenshots
+
+Three ways to add a picture: tap the 📎 button, paste with **Ctrl+V** (on Windows, press Win+Shift+S, drag a box around what you want, then paste into Paco), or drag an image file onto the page. Little thumbnails appear above the text box; click the ✕ on one to remove it. Then type or hold the mic and say what you want ("what's wrong with this error?"). The pictures go along with that message and the tray empties. You can send up to 4 at once, and if you send a picture with no words, Paco is told to describe it.
+
+Paco shrinks each picture before sending (longest side 1600 pixels, saved as JPG), because Hermes refuses requests over 10 MB. Hermes then passes the pictures to whichever AI model it's set to use. If that model can't see images, Hermes will say so, and Paco shows its message; pick a model with vision in Hermes (`hermes model`) to fix it.
 
 ## The accent
 

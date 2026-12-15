@@ -8,6 +8,7 @@ import {
   speak, stopSpeaking, mouthShape, unlockAudio, listBrowserVoices, voiceScore, isMexicanVoice,
 } from './voice.js';
 import { getSettings, saveSettings, newConversationName } from './store.js';
+import { createAttachments } from './attach.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -34,11 +35,22 @@ function setState(next, label) {
 }
 setState('idle');
 
-function log(kind, text) {
+function log(kind, text, pictures = []) {
   const line = document.createElement('div');
   line.className = kind;
   const prefix = { you: 'You: ', paco: 'Paco: ' }[kind] || '';
   line.textContent = prefix + text;
+  if (pictures.length) {
+    const row = document.createElement('span');
+    row.className = 'pics';
+    for (const url of pictures) {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = 'A picture you sent';
+      row.appendChild(img);
+    }
+    line.appendChild(row);
+  }
   transcriptEl.appendChild(line);
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
 }
@@ -72,19 +84,34 @@ const TOOL_NAMES = {
   todo: 'updating its to-do list',
 };
 
+// ---------- Pictures and screenshots ----------
+const attachments = createAttachments({
+  tray: $('attachments'),
+  button: $('attachBtn'),
+  fileInput: $('fileInput'),
+  onError: (message) => log('err', message),
+});
+
+// If you send a picture with no words, Paco is still told what to do with it.
+const DEFAULT_PICTURE_PROMPT = 'Take a look at this and tell me what you see.';
+
 // ---------- Talking to Paco ----------
 async function sendToPaco(text) {
   text = text.trim();
-  if (!text || state === 'thinking') return;
+  if (state === 'thinking') return;
+  if (!text && !attachments.count()) return;
   if (!getSettings().hermesKey) {
     openSettings();
     return;
   }
+  const pictures = await attachments.take(); // whatever is in the tray goes along
+  if (!text && !pictures.length) return;
   stopSpeaking();
-  log('you', text);
+  log('you', text || '(sent a picture)', pictures);
   setState('thinking');
   try {
-    const { reply, stoppedShort } = await ask(text, {
+    const { reply, stoppedShort } = await ask(text || DEFAULT_PICTURE_PROMPT, {
+      images: pictures,
       onTool: (name) => {
         const what = TOOL_NAMES[name] || `using ${name.replace(/_/g, ' ')}`;
         log('tool', `…${what}`);

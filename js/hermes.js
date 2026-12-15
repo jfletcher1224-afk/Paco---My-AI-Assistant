@@ -35,6 +35,10 @@ async function errorFrom(res) {
   } catch { /* not JSON */ }
   if (res.status === 401 || res.status === 403) return new Error('Hermes rejected the API key. Check it in Settings (it must match API_SERVER_KEY).');
   if (res.status === 429) return new Error('Hermes is busy with other work. Try again in a moment.');
+  if (res.status === 413) return new Error('That was too much for Hermes to take at once. Try fewer or smaller pictures.');
+  if (/image|vision|multimodal/i.test(message)) {
+    return new Error(`Hermes couldn't use the picture: ${message} The model Hermes is set to may not understand images.`);
+  }
   return new Error(`Hermes error ${res.status}${message ? ': ' + message : ''}`);
 }
 
@@ -99,9 +103,10 @@ function finalText(output) {
 
 /**
  * Sends one thing you said to Hermes and waits for the answer.
+ * images is an optional list of data: URLs to show Hermes along with the words.
  * onTool(name) is called each time Hermes starts using a tool.
  */
-export async function ask(text, { onTool, signal } = {}) {
+export async function ask(text, { images = [], onTool, signal } = {}) {
   const { hermesKey, agentName } = getSettings();
   if (!hermesKey) throw new Error('Add your Hermes API key in Settings first.');
 
@@ -114,7 +119,16 @@ export async function ask(text, { onTool, signal } = {}) {
       signal,
       body: JSON.stringify({
         model: agentName || 'hermes-agent',
-        input: text,
+        // With pictures, the Responses API wants the words and the images as parts of one message.
+        input: images.length
+          ? [{
+            role: 'user',
+            content: [
+              { type: 'input_text', text },
+              ...images.map((url) => ({ type: 'input_image', image_url: url })),
+            ],
+          }]
+          : text,
         instructions: VOICE_RULES,
         conversation: conversationName(),
         store: true,

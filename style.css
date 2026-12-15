@@ -148,8 +148,59 @@ input, select {
   padding: 0.6rem 0.75rem;
   width: 100%;
 }
-#textForm input { flex: 1; }
+#textForm input[type="text"] { flex: 1; }
 #textForm button { flex: none; }
+#attachBtn { padding-left: 0.8rem; padding-right: 0.8rem; font-size: 1.1rem; }
+
+/* Pictures waiting to be sent */
+#attachments { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#attachments:empty { display: none; }
+#attachments .thumb { position: relative; }
+#attachments .thumb img {
+  display: block;
+  height: 64px;
+  max-width: 120px;
+  object-fit: cover;
+  border: 1px solid var(--accent-dim);
+  border-radius: 6px;
+}
+#attachments .thumb button {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  line-height: 1;
+  background: #03070d;
+}
+#transcript .pics { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.3rem; }
+#transcript .pics img {
+  display: block;
+  height: 56px;
+  max-width: 100px;
+  object-fit: cover;
+  border: 1px solid var(--accent-dim);
+  border-radius: 6px;
+}
+body.dragging::after {
+  content: 'Drop a picture for Paco';
+  position: fixed;
+  inset: 0.75rem;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--accent);
+  border-radius: 12px;
+  background: rgba(3, 6, 12, 0.8);
+  color: var(--accent);
+  font-size: 1.3rem;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+}
 
 .hint { margin: 0.25rem 0 0; font-size: 0.78rem; opacity: 0.65; }
 

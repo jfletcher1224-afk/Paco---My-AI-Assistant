@@ -30,11 +30,14 @@
 
     <div id="controls">
       <button id="talkBtn">🎤 HOLD TO TALK</button>
+      <div id="attachments"></div>
       <form id="textForm" autocomplete="off">
+        <button id="attachBtn" type="button" title="Add a picture or screenshot" aria-label="Add a picture or screenshot">📎</button>
+        <input id="fileInput" type="file" accept="image/*" multiple hidden />
         <input id="textInput" type="text" placeholder="...or type to Paco" />
         <button id="sendBtn" type="submit">SEND</button>
       </form>
-      <p class="hint">On a computer, you can also hold the space bar to talk.</p>
+      <p class="hint">On a computer, you can also hold the space bar to talk. To show Paco a picture, tap 📎, paste a screenshot (Ctrl+V) or drag one in. Then type or talk about it.</p>
     </div>
   </main>
 
