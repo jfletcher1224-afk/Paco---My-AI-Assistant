@@ -84,6 +84,10 @@ No browser has a Mexican American English voice, so the free built-in voices wil
 
 With ElevenLabs, the lip sync uses ElevenLabs' timing for each letter, so the mouth matches the voice exactly. With browser voices, Paco times the mouth from word boundaries instead, which is close but not exact.
 
+## Start Paco automatically
+
+To have Paco start every time you log in to Windows, put the Paco folder where you want to keep it (moving it later breaks this), then double-click `autostart-on.bat` once, from a normal window and not as Administrator. It sets up two things: a startup shortcut for Paco's page, which also opens it in your browser, and Hermes's own start-at-login (`hermes gateway install`). Windows may ask for permission once. To undo it, double-click `autostart-off.bat`.
+
 ## Updating Paco
 
 Double-click `update-paco.bat`. It downloads the latest version from GitHub over your copy (no Git needed), then refresh the page with Ctrl+F5. Your key and settings stay, because the browser keeps them.
