@@ -239,18 +239,38 @@ function speakWithBrowser(text) {
 
 async function speakWithElevenLabs(text, key, voiceId) {
   // The "with-timestamps" version also says when each character is spoken.
-  const res = await fetch(
-    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=mp3_44100_128`,
-    {
-      method: 'POST',
-      headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5' }),
-    },
-  );
+  let res;
+  try {
+    res = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=mp3_44100_128`,
+      {
+        method: 'POST',
+        headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5' }),
+      },
+    );
+  } catch {
+    throw new Error("Couldn't reach ElevenLabs (api.elevenlabs.io). Check your internet, or an ad blocker or firewall");
+  }
   if (!res.ok) {
     let detail = '';
-    try { detail = (await res.json()).detail?.message || ''; } catch { /* not JSON */ }
-    throw new Error(`ElevenLabs error ${res.status}${detail ? ': ' + detail : ''}`);
+    try {
+      const body = await res.json();
+      const d = body.detail ?? body;
+      if (typeof d === 'string') detail = d;
+      else if (Array.isArray(d)) detail = d.map((x) => x.msg || JSON.stringify(x)).join('; ');
+      else detail = d.message || d.status || '';
+    } catch { /* not JSON */ }
+    const meaning = {
+      400: 'ElevenLabs did not accept the request',
+      401: 'the API key was rejected, or the account is out of credits. Check the key in Settings',
+      402: 'your ElevenLabs plan does not allow this. Library voices need a paid plan',
+      403: 'your key or plan is not allowed to do this',
+      404: 'that voice ID was not found in your account. Copy it again from My Voices',
+      422: 'the voice ID looks wrong. Copy it again from My Voices',
+      429: 'too many requests, or you are out of credits',
+    }[res.status];
+    throw new Error(`ElevenLabs error ${res.status}${meaning ? ` (${meaning})` : ''}${detail ? `: ${detail}` : ''}`);
   }
   const data = await res.json();
   const align = data.alignment || data.normalized_alignment;
@@ -298,7 +318,7 @@ export async function speak(text, { onWarning } = {}) {
       await speakWithElevenLabs(text, elevenKey, elevenVoice);
       return;
     } catch (err) {
-      if (onWarning) onWarning(`${err.message}. Using the browser voice instead.`);
+      if (onWarning) onWarning(`${String(err.message).replace(/[.\s]+$/, "")}. Using the browser voice instead.`);
     }
   } else if (elevenKey || elevenVoice) {
     // Only half of the ElevenLabs setup is filled in: say so instead of silently using the browser voice.
