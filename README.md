@@ -42,11 +42,11 @@ The installer walks you through picking an AI model provider. Claude works well.
 
 ### 2. Give Hermes Paco's personality
 
-Copy `hermes/SOUL.md` from this folder to `~/.hermes/SOUL.md` (on Windows: `C:\Users\<you>\.hermes\SOUL.md`). This replaces Hermes's default personality everywhere you use Hermes, not just in Paco.
+Copy `hermes/SOUL.md` from this folder into your Hermes folder as `SOUL.md`. On Windows that folder is `%LOCALAPPDATA%\hermes` (press Win + R and paste that in); on Mac, Linux or WSL it's `~/.hermes`. This replaces Hermes's default personality everywhere you use Hermes, not just in Paco.
 
 ### 3. Turn on Hermes's API server
 
-Add these lines to `~/.hermes/.env`, with your own long random password in place of `make-up-a-long-password`:
+Add these lines to `.env` in the same Hermes folder (create the file if it's missing), with your own long random password in place of `make-up-a-long-password`:
 
 ```bash
 API_SERVER_ENABLED=true
@@ -84,7 +84,7 @@ With ElevenLabs, the lip sync uses ElevenLabs' timing for each letter, so the mo
 
 ## Self-improvement
 
-Hermes saves what it learns as **skills** in `~/.hermes/skills`. Click 🧠 in Paco to see them. Self-written skills can be wrong, so glance at them now and then. Hermes's own docs cover how to review, edit, or require approval for new skills.
+Hermes saves what it learns as **skills** in the `skills` folder inside your Hermes folder. Click 🧠 in Paco to see them. Self-written skills can be wrong, so glance at them now and then. Hermes's own docs cover how to review, edit, or require approval for new skills.
 
 ## Safety notes
 
