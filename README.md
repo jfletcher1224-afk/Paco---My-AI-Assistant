@@ -74,11 +74,13 @@ Hold the mic button and talk. Use Chrome or Edge: other browsers don't support v
 
 ## The accent
 
-Browser voices can't really do a Mexican American accent. For that, use ElevenLabs:
+No browser has a Mexican American English voice, so the free built-in voices will always sound off. Two ways to improve it:
 
-1. Make an account at elevenlabs.io and copy your API key.
-2. In their Voice Library, search for a Mexican American English voice you like, add it, and copy its voice ID.
-3. Paste both into Paco's settings.
+- **Free:** use Microsoft Edge. Its "Natural" voices sound far less robotic than the old built-in ones, and Paco picks the best one automatically. In Settings, a Spanish (Mexico) voice reads English with a Mexican accent, but a heavy one.
+- **Real accent:** use ElevenLabs.
+  1. Make an account at elevenlabs.io and copy your API key.
+  2. In Voices, filter by a Mexican or Latin American accent (or use Voice Design and describe the voice), add it to My Voices, and copy its voice ID. Some library voices need a paid plan.
+  3. Paste both into Paco's settings and press TEST VOICE.
 
 With ElevenLabs, the lip sync uses ElevenLabs' timing for each letter, so the mouth matches the voice exactly. With browser voices, Paco times the mouth from word boundaries instead, which is close but not exact.
 
@@ -94,4 +96,10 @@ Hermes saves what it learns as **skills** in the `skills` folder inside your Her
 
 ## Changing his look
 
-Open `js/face.js`. The head is built from simple shapes in `buildHead()`. Lighting, brightness and contrast are set further down. Colors for each mood are in `js/grid.js`.
+The face is a real 3D head scan (`assets/head.bin`). `js/face.js` bends it every frame: the jaw swings open, the lips stretch or purse, the eyes blink. The eyes, brows and the dark inside of the mouth are shapes laid on the skin. Lighting, contrast and the halftone look are in `draw()`. Colors for each mood are in `js/grid.js`, and the digit size is there too.
+
+The scan is bald with no facial hair. To change it, swap in another head model or add shapes in `buildHead()`.
+
+## Credits
+
+Head scan: "Infinite, 3D Head Scan" by Lee Perry-Smith, from [triplegangers.com](https://www.triplegangers.com), licensed under [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/). See `assets/head-LICENSE.txt`. The model was converted to a compact binary file; the shape is unchanged.

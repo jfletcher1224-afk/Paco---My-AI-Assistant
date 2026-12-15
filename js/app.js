@@ -5,7 +5,7 @@ import { createRain } from './rain.js';
 import { ask, checkConnection, listSkills } from './hermes.js';
 import {
   canListen, startListening, stopListening, liveTranscript,
-  speak, stopSpeaking, mouthShape, unlockAudio, listBrowserVoices,
+  speak, stopSpeaking, mouthShape, unlockAudio, listBrowserVoices, voiceScore, isMexicanVoice,
 } from './voice.js';
 import { getSettings, saveSettings, newConversationName } from './store.js';
 
@@ -162,11 +162,19 @@ function fillVoices() {
   const select = $('browserVoice');
   const chosen = getSettings().browserVoice;
   select.innerHTML = '';
-  const auto = new Option('Automatic (English, US)', '');
-  select.add(auto);
-  for (const voice of listBrowserVoices()) {
-    select.add(new Option(`${voice.name} (${voice.lang})`, voice.name));
-  }
+  select.add(new Option('Automatic (best natural English voice)', ''));
+  const voices = listBrowserVoices();
+  const group = (label, list) => {
+    if (!list.length) return;
+    const g = document.createElement('optgroup');
+    g.label = label;
+    for (const voice of list) g.appendChild(new Option(`${voice.name} (${voice.lang})`, voice.name));
+    select.appendChild(g);
+  };
+  const english = voices.filter((v) => /^en/i.test(v.lang)).sort((x, y) => voiceScore(y) - voiceScore(x));
+  group('English, best first', english);
+  group('Spanish (Mexico): reads English with a Mexican accent', voices.filter(isMexicanVoice));
+  group('Other languages', voices.filter((v) => !/^en/i.test(v.lang) && !isMexicanVoice(v)));
   select.value = chosen;
 }
 if ('speechSynthesis' in window) {
@@ -202,6 +210,20 @@ $('saveSettings').addEventListener('click', async () => {
     result.className = 'hint bad';
     result.textContent = err.message;
   }
+});
+
+$('testVoice').addEventListener('click', async () => {
+  const settings = getSettings();
+  for (const f of fields) settings[f] = $(f).value.trim();
+  saveSettings(settings);
+  const result = $('connectionResult');
+  result.className = 'hint';
+  result.textContent = 'Say hi, Paco…';
+  unlockAudio();
+  await speak('Hey, it is Paco. How do I sound?', {
+    onWarning: (m) => { result.className = 'hint bad'; result.textContent = m; },
+  });
+  if (result.textContent === 'Say hi, Paco…') result.textContent = '';
 });
 
 $('newChat').addEventListener('click', () => {

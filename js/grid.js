@@ -1,9 +1,9 @@
 // The binary grid shared by the background and Paco's face, so the two line
 // up cell for cell and the face looks like it's made of the same digits.
 
-export const CELL_W = 10;   // px between columns
-export const CELL_H = 14;   // px between rows
-export const FONT = '13px Consolas, "Courier New", monospace';
+export const CELL_W = 7;    // px between columns
+export const CELL_H = 10;   // px between rows
+export const FONT = '9.5px Consolas, "Courier New", monospace';
 
 // Color of the digits for each of Paco's states.
 export const TINTS = {
@@ -17,7 +17,7 @@ export const TINTS = {
 // How often digits flip (share of cells per second) in each state.
 export const FLICKER = { idle: 0.6, listening: 1.2, thinking: 6, speaking: 1.5, error: 4 };
 
-export const BACKGROUND_ALPHA = 0.3;
+export const BACKGROUND_ALPHA = 0.12;
 
 export function randomBit() {
   return Math.random() < 0.5 ? '0' : '1';

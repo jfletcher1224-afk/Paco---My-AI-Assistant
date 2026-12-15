@@ -171,13 +171,32 @@ export function listBrowserVoices() {
   return speechSynthesis.getVoices();
 }
 
+// How natural-sounding a browser voice probably is. Voices named "Natural"
+// or "Online" (the neural ones in Microsoft Edge) sound far less robotic
+// than the old built-in ones. Paco is a guy, so male names rank higher.
+const MALE_NAMES = /\b(guy|davis|jason|tony|andrew|brian|christopher|eric|roger|steffan|ryan|jorge|raul|alvaro|david|mark|james|daniel|alex|fred|ralph)\b/i;
+export function voiceScore(v) {
+  let score = 0;
+  if (/natural|neural/i.test(v.name)) score += 10;
+  if (/online/i.test(v.name)) score += 5;
+  if (/^en[-_]US/i.test(v.lang)) score += 3;
+  else if (/^en/i.test(v.lang)) score += 1;
+  if (MALE_NAMES.test(v.name)) score += 4;
+  if (/google/i.test(v.name)) score += 2;
+  return score;
+}
+export function isMexicanVoice(v) {
+  return /^es[-_]MX/i.test(v.lang);
+}
+
 function pickBrowserVoice() {
   const voices = listBrowserVoices();
   const chosen = getSettings().browserVoice;
-  return voices.find((v) => v.name === chosen)
-    || voices.find((v) => v.lang === 'en-US' && v.localService)
-    || voices.find((v) => v.lang && v.lang.startsWith('en'))
-    || null;
+  const picked = voices.find((v) => v.name === chosen);
+  if (picked) return picked;
+  const english = voices.filter((v) => /^en/i.test(v.lang));
+  english.sort((a, b) => voiceScore(b) - voiceScore(a));
+  return english[0] || null;
 }
 
 function speakWithBrowser(text) {

@@ -58,12 +58,16 @@
       <input id="elevenKey" type="password" placeholder="optional" autocomplete="off" />
       <label for="elevenVoice">ElevenLabs voice ID</label>
       <input id="elevenVoice" type="text" placeholder="a Mexican American voice from their Voice Library" autocomplete="off" />
-      <p class="hint">Leave these blank to use your browser's built-in voices.</p>
-      <label for="browserVoice">Browser voice (fallback)</label>
+      <p class="hint">For a real Mexican American voice: on elevenlabs.io open Voices, filter by a Mexican or Latin American accent (or use Voice Design to describe one), add it to My Voices, and copy its Voice ID here. Some library voices need a paid plan.</p>
+      <label for="browserVoice">Browser voice (used if no ElevenLabs key)</label>
       <select id="browserVoice"></select>
+      <p class="hint">Browsers have no Mexican American English voice. The most natural free voices are in Microsoft Edge (look for "Natural"). Picking a Spanish (Mexico) voice gives a Mexican accent, but a heavy one.</p>
+
+      <p class="hint">Face: 3D head scan by Lee Perry-Smith (<a href="https://www.triplegangers.com" target="_blank" rel="noopener">triplegangers.com</a>), licensed CC BY 3.0.</p>
 
       <div class="actions">
         <button id="saveSettings">SAVE &amp; TEST</button>
+        <button id="testVoice" class="secondary">TEST VOICE</button>
         <button id="newChat" class="secondary">NEW CONVERSATION</button>
         <button id="closeSettings" class="secondary">CLOSE</button>
       </div>
