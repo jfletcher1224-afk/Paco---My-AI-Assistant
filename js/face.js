@@ -3,7 +3,7 @@
 // How it works: a plain white 3D head (Three.js) is rendered off-screen at a
 // tiny size, one pixel per digit. Each pixel's brightness then sets how
 // bright the matching digit is, so the face shows up as lit and shadowed
-// digits. The head still blinks, looks around, nods and moves its mouth.
+// digits. The head turns toward the pointer, nods and moves its mouth.
 
 import * as THREE from 'three';
 import { FLICKER, TINTS, randomBit, blendTint } from './grid.js';
@@ -21,8 +21,9 @@ const LEVELS = 16;      // brightness steps
 // A real 3D scan of a human head (see assets/head-LICENSE.txt). The scan is
 // a statue: eyes shut, mouth shut. So the face is brought to life by
 // reshaping the scan every frame: the jaw swings open and the lips stretch,
-// round or press together. The dark opening of the mouth and the eyes are
-// shapes laid on the skin, sized to match.
+// round or press together. The dark opening of the mouth is a shape laid on
+// the skin, sized to match. The eyes are only shadow painted into the skin
+// (shadeEyes), with no eyeballs, like the reference picture.
 
 const LIP_Y = 0.27;    // height of the lip line on the scan
 const CENTER_X = -0.11; // the face is a touch off-center in the scan
@@ -150,6 +151,29 @@ function bakeShadows(scan) {
   return colors;
 }
 
+// The eyes are not drawn as eyeballs at all: like the reference picture they
+// are just a dark, soft-edged band of shadow across the eye sockets, lighter
+// over the bridge of the nose. Painted straight into the skin colors.
+const EYES = [
+  { cx: -0.86, cy: 1.76 },
+  { cx: 0.62, cy: 1.76 },
+];
+function shadeEyes(colors, rest) {
+  const n = colors.length / 3;
+  for (let i = 0; i < n; i++) {
+    const x = rest[i * 3], y = rest[i * 3 + 1], z = rest[i * 3 + 2];
+    if (z < 0.2) continue;
+    let dark = 0;
+    for (const e of EYES) {
+      const d = Math.hypot((x - e.cx) / 0.62, (y - e.cy) / 0.2);
+      dark = Math.max(dark, 1 - smooth(0.45, 1, d));
+    }
+    const k = 1 - 0.88 * dark;
+    colors[i * 3] *= k; colors[i * 3 + 1] *= k; colors[i * 3 + 2] *= k;
+  }
+  return colors;
+}
+
 async function buildHead() {
   const scan = await loadScan();
   const geo = new THREE.BufferGeometry();
@@ -157,14 +181,13 @@ async function buildHead() {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(scan.normals), 3));
   geo.setIndex(new THREE.BufferAttribute(scan.index, 1));
-  geo.setAttribute('color', new THREE.BufferAttribute(bakeShadows(scan), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(shadeEyes(bakeShadows(scan), scan.rest), 3));
   const skin = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0, vertexColors: true });
   const mesh = new THREE.Mesh(geo, skin);
   mesh.frustumCulled = false;
   mesh.updateMatrixWorld(true);
 
   const zMouth = heightMap(mesh, -1.3, 1.1, -0.4, 0.9, 0.05);
-  const zEyes = heightMap(mesh, -1.6, 1.4, 1.3, 2.4, 0.05);
 
   // Which vertices can ever move, and their fixed jaw weights.
   const rest = scan.rest;
@@ -185,25 +208,15 @@ async function buildHead() {
   // Shapes laid on the skin.
   const mouthDark = makePatch(28, 6, 0x000000);
   const teeth = makePatch(28, 1, 0xc8c8c8);
-  const sclera = [makePatch(14, 4, 0xffffff), makePatch(14, 4, 0xffffff)];
-  const iris = [makePatch(10, 4, 0x1c1c1c), makePatch(10, 4, 0x1c1c1c)];
   const face = new THREE.Group(); // moves with the head
   face.matrixAutoUpdate = false;
-  face.add(mouthDark.mesh, teeth.mesh, ...sclera.map((e) => e.mesh), ...iris.map((e) => e.mesh));
-  const brows = [makePatch(12, 1, 0x6e6e6e), makePatch(12, 1, 0x6e6e6e)];
-  const lashes = [makePatch(14, 1, 0x161616), makePatch(14, 1, 0x161616)];
-  face.add(brows[0].mesh, brows[1].mesh, lashes[0].mesh, lashes[1].mesh);
+  face.add(mouthDark.mesh, teeth.mesh);
   const root = new THREE.Group();
   root.add(mesh, face);
 
-  const eyeRest = [
-    { cx: -0.86, cy: 1.74, hw: 0.36 },
-    { cx: 0.62, cy: 1.74, hw: 0.36 },
-  ];
-
   return {
-    root, mesh, geo, face, mouthDark, teeth, sclera, iris, brows, lashes, eyeRest,
-    rest, jawWeight, mouthZone, headWeight, zMouth, zEyes, pos,
+    root, mesh, geo, face, mouthDark, teeth,
+    rest, jawWeight, mouthZone, headWeight, zMouth, pos,
   };
 }
 
@@ -303,12 +316,7 @@ export function createFace(canvas) {
   const pointer = new THREE.Vector2(0, 0);
   const tint = [...TINTS.idle];
   const shape = { open: 0, wide: 0.2, round: 0 }; // current, smoothed mouth shape
-  let mouth = 0; // = shape.open, used for nodding and brows
-  let nextBlink = performance.now() + 2000;
-  let blinkStart = -1;
-  let doubleBlink = false;
-  const saccade = new THREE.Vector2(0, 0);
-  let nextSaccade = performance.now() + 1500;
+  let mouth = 0; // = shape.open, used for nodding
   let flips = 0;
   let smoothWhite = 1;
   let last = performance.now();
@@ -324,9 +332,7 @@ export function createFace(canvas) {
   const lerp = THREE.MathUtils.lerp;
 
   // Current head pose and gaze (smoothed).
-  const pose = { yaw: 0, pitch: 0, roll: 0, gx: 0, gy: 0, lift: 0 };
-  let lid = 1;
-  let browRaise = [0, 0];
+  const pose = { yaw: 0, pitch: 0, roll: 0, lift: 0 };
   const headMatrix = new THREE.Matrix4();
   const tmpM = new THREE.Matrix4();
   const tmpE = new THREE.Euler();
@@ -350,10 +356,6 @@ export function createFace(canvas) {
     let tilt = 0;
     if (state === 'thinking') { lookX = 0.3; lookY = 0.3; tilt = 0.08; }
     if (state === 'listening') tilt = -0.07;
-    if (now > nextSaccade) {
-      saccade.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3);
-      nextSaccade = now + 800 + Math.random() * 2400;
-    }
 
     const sway = Math.sin(t * 0.6) * 0.04;
     const nod = state === 'speaking' ? Math.sin(t * 2.3) * 0.03 + mouth * 0.04 : 0;
@@ -361,33 +363,6 @@ export function createFace(canvas) {
     pose.pitch = lerp(pose.pitch, -lookY * 0.35 + nod + Math.sin(t * 0.45) * 0.015, ease(4));
     pose.roll = lerp(pose.roll, tilt * 0.8 + Math.sin(t * 0.33) * 0.015, ease(3));
     pose.lift = lerp(pose.lift, state === 'listening' ? 0.12 : 0, ease(4));
-    pose.gx = lerp(pose.gx, THREE.MathUtils.clamp(lookX * 1.4 + saccade.x, -1, 1), ease(18));
-    pose.gy = lerp(pose.gy, THREE.MathUtils.clamp(lookY * 1.2 + saccade.y, -1, 1), ease(18));
-
-    if (blinkStart < 0 && now > nextBlink) {
-      blinkStart = now;
-      doubleBlink = Math.random() < 0.2;
-    }
-    lid = 1;
-    if (blinkStart >= 0) {
-      const p = (now - blinkStart) / 150;
-      if (p >= 1) {
-        if (doubleBlink) { doubleBlink = false; blinkStart = now + 60; }
-        else { blinkStart = -1; nextBlink = now + 2200 + Math.random() * 4000; }
-      } else if (p >= 0) {
-        lid = Math.abs(1 - 2 * p);
-      }
-    }
-    for (const side of [0, 1]) {
-      const s = side ? 1 : -1;
-      let raise = 0;
-      if (state === 'listening') raise = 0.05;
-      if (state === 'thinking') raise = s > 0 ? 0.08 : -0.01;
-      if (state === 'error') raise = -0.04;
-      if (state === 'speaking') raise = mouth * 0.04;
-      browRaise[side] = lerp(browRaise[side], raise, ease(8));
-    }
-
     blendTint(tint, state, ease(5));
     if (parts) updateHead(now);
   }
@@ -467,47 +442,6 @@ export function createFace(canvas) {
     });
     parts.mouthDark.mesh.visible = true;
     parts.teeth.mesh.visible = showTeeth > 0.01;
-
-    // Eyes.
-    const openness = 0.21 * lid * (state === 'error' ? 0.8 : 1) * (state === 'thinking' ? 0.9 : 1);
-    for (let k = 0; k < 2; k++) {
-      const eye = parts.eyeRest[k];
-      const inner = k === 0 ? 1 : -1; // which way is toward the nose
-      const slitY = (t) => 1.715 + 0.095 * smooth(0.2, 1, t);
-      const almond = (u) => Math.pow(Math.max(0, 1 - u * u), 0.6);
-      const ey = (u) => slitY(u * inner);
-      setPatch(parts.sclera[k], (u, v) => {
-        const x = eye.cx + u * eye.hw;
-        const y = ey(u) + (v >= 0 ? v * openness * 0.75 : v * openness * 0.25) * almond(u);
-        return [x, y, parts.zEyes(x, y) + 0.04];
-      });
-      const ir = 0.1;
-      const icx = eye.cx + pose.gx * 0.14;
-      const icy = ey(0) + openness * 0.22 + pose.gy * 0.02;
-      const iry = Math.min(ir, Math.max(0.005, openness * 0.5));
-      setPatch(parts.iris[k], (u, v) => {
-        const a = Math.atan2(v, u), r = Math.min(1, Math.hypot(u, v));
-        const x = icx + Math.cos(a) * r * ir;
-        const y = icy + Math.sin(a) * r * iry;
-        return [x, y, parts.zEyes(x, y) + 0.055];
-      });
-      // Dark lash line along the top of the eye: this is what makes it read as an eye.
-      setPatch(parts.lashes[k], (u, v) => {
-        const x = eye.cx + u * eye.hw * 1.04;
-        const top = ey(u) + openness * 0.75 * almond(u);
-        const y = top + 0.015 - ((v + 1) / 2) * 0.065;
-        return [x, y, parts.zEyes(x, y) + 0.06];
-      });
-      parts.iris[k].mesh.visible = parts.sclera[k].mesh.visible = openness > 0.012;
-      const brow = parts.brows[k];
-      const by = 2.14 + browRaise[k];
-      setPatch(brow, (u, v) => {
-        const x = eye.cx + u * 0.46 - inner * 0.02;
-        const tt = u * inner; // + toward nose
-        const y = by + 0.07 * (1 - tt * tt) - 0.05 * smooth(0.4, 1, tt) + v * 0.035;
-        return [x, y, parts.zEyes(x, y) + 0.03];
-      });
-    }
   }
 
   // Color and opacity for each brightness level, from the current mood:

@@ -104,7 +104,7 @@ Hermes saves what it learns as **skills** in the `skills` folder inside your Her
 
 ## Changing his look
 
-The face is a real 3D head scan (`assets/head.bin`). `js/face.js` bends it every frame: the jaw swings open, the lips stretch or purse, the eyes blink. The eyes, brows and the dark inside of the mouth are shapes laid on the skin. The face uses much finer digits than the background: `CELL_W` and `CELL_H` at the top of `js/face.js` set the grain (smaller numbers mean finer and slower). Lighting is in `createFace()`, contrast and brightness are in `draw()`. Colors for each mood and the background's digit size are in `js/grid.js`. The head dissolves into loose digits at the top and edges and gets occasional glitch streaks; both are in `draw()` (`DISSOLVE_ROWS`, `updateGlitches`).
+The face is a real 3D head scan (`assets/head.bin`). `js/face.js` bends it every frame: the jaw swings open, the lips stretch or purse. The dark inside of the mouth is a shape laid on the skin. The eyes are not drawn as eyeballs at all, just soft shadow painted into the skin around the eye sockets (`shadeEyes()` in `js/face.js`; change `0.88` for darker or lighter). The face uses much finer digits than the background: `CELL_W` and `CELL_H` at the top of `js/face.js` set the grain (smaller numbers mean finer and slower). Lighting is in `createFace()`, contrast and brightness are in `draw()`. Colors for each mood and the background's digit size are in `js/grid.js`. The head dissolves into loose digits at the top and edges and gets occasional glitch streaks; both are in `draw()` (`DISSOLVE_ROWS`, `updateGlitches`).
 
 The scan is bald with no facial hair. To change it, swap in another head model or add shapes in `buildHead()`.
 
