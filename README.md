@@ -64,7 +64,7 @@ It should say `API server listening on http://127.0.0.1:8642`.
 
 ### 4. Start Paco
 
-Double-click `start-paco.bat` on Windows, or run `./start-paco.sh` on Mac or Linux. Both need Python. They serve this folder at http://localhost:8000 and open it.
+Double-click `start-paco.bat` on Windows, or run `./start-paco.sh` on Mac or Linux. Both need Python. They serve this folder at http://localhost:8000 and open it. If you see an "already in use" message, an old copy of Paco is still running in another window; close it first.
 
 ### 5. Connect them
 
