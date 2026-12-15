@@ -1,78 +1,87 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<title>Paco</title>
-<link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Paco</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
 </head>
 <body>
+  <canvas id="rain"></canvas>
 
-<header>
-  <h1>PACO</h1>
-  <button id="settingsBtn" title="Settings">⚙</button>
-</header>
-<input id="email" type="text" placeholder="email">
-<input id="password" type="password" placeholder="password">
-<button id="loginBtn"> Login</button>
+  <header>
+    <h1>PACO</h1>
+    <div class="headerButtons">
+      <button id="skillsBtn" class="iconBtn" title="Skills Paco has learned">🧠</button>
+      <button id="settingsBtn" class="iconBtn" title="Settings">⚙</button>
+    </div>
+  </header>
 
-<main>
-  <canvas id="hud" width="480" height="420"></canvas>
-  <div id="status">IDLE</div>
-  <div id="transcript"></div>
+  <main>
+    <div id="faceWrap">
+      <canvas id="face"></canvas>
+      <div id="status">IDLE</div>
+    </div>
 
-  <div id="controls">
-    <button id="talkBtn">🎤 HOLD TO TALK</button>
-    <form id="textForm" autocomplete="off">
-      <input id="textInput" type="text" placeholder="...or type to Paco" />
-      <button id="sendBtn" type="submit">SEND</button>
-    </form>
-  </div>
-</main>
+    <div id="transcript" aria-live="polite"></div>
 
-<div id="settingsOverlay" class="hidden">
-  <div id="settingsPanel">
-    <h2>Settings</h2>
+    <div id="controls">
+      <button id="talkBtn">🎤 HOLD TO TALK</button>
+      <form id="textForm" autocomplete="off">
+        <input id="textInput" type="text" placeholder="...or type to Paco" />
+        <button id="sendBtn" type="submit">SEND</button>
+      </form>
+      <p class="hint">On a computer, you can also hold the space bar to talk.</p>
+    </div>
+  </main>
 
-    <label for="apiKey">Anthropic API Key</label>
-    <input id="apiKey" type="password" placeholder="sk-ant-..." autocomplete="off" />
-    <p class="hint">Stored only in this browser's local storage. Never saved to a file. Never share this key.</p>
-    <p class="hint" id="apiKeyPreview"></p>
+  <!-- Settings -->
+  <div id="settingsOverlay" class="overlay hidden">
+    <div class="panel">
+      <h2>Settings</h2>
 
-    <label for="model">Model</label>
-    <select id="model">
-      <option value="claude-sonnet-5">Sonnet 5 (balanced)</option>
-      <option value="claude-opus-4-8">Opus 4.8 (most capable)</option>
-      <option value="claude-haiku-4-5-20251001">Haiku 4.5 (fastest)</option>
-    </select>
+      <h3>Brain (Hermes Agent)</h3>
+      <label for="hermesUrl">Hermes address</label>
+      <input id="hermesUrl" type="text" placeholder="http://127.0.0.1:8642" autocomplete="off" />
+      <label for="hermesKey">Hermes API key</label>
+      <input id="hermesKey" type="password" placeholder="the API_SERVER_KEY from ~/.hermes/.env" autocomplete="off" />
+      <label for="agentName">Agent name</label>
+      <input id="agentName" type="text" placeholder="hermes-agent" autocomplete="off" />
+      <p class="hint">Stored only in this browser. Leave the agent name as hermes-agent unless you set up a separate Hermes profile for Paco.</p>
+      <p class="hint" id="connectionResult"></p>
 
-    <label for="voice">Voice</label>
-    <select id="voice"></select>
+      <h3>Voice</h3>
+      <label for="elevenKey">ElevenLabs API key (for the real accent)</label>
+      <input id="elevenKey" type="password" placeholder="optional" autocomplete="off" />
+      <label for="elevenVoice">ElevenLabs voice ID</label>
+      <input id="elevenVoice" type="text" placeholder="a Mexican American voice from their Voice Library" autocomplete="off" />
+      <p class="hint">Leave these blank to use your browser's built-in voices.</p>
+      <label for="browserVoice">Browser voice (fallback)</label>
+      <select id="browserVoice"></select>
 
-    <div class="settingsActions">
-      <button id="saveSettings">SAVE</button>
-      <button id="clearKey">CLEAR KEY</button>
-      <button id="closeSettings">CLOSE</button>
+      <div class="actions">
+        <button id="saveSettings">SAVE &amp; TEST</button>
+        <button id="newChat" class="secondary">NEW CONVERSATION</button>
+        <button id="closeSettings" class="secondary">CLOSE</button>
+      </div>
     </div>
   </div>
-</div>
 
-<script type="module">  
-  import { startPaco } from "./app.js";
-  import {initializeApp }
-  from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js"; 
-  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged }
-  from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js"; 
-  const firebaseConfig = { apiKey: "AIzaSyBG0_JSfjYyD-JUth0-tD5-GHCpyX9VtPE", authDomain: "paco---my-ai-assistant.firebaseapp.com", projectId: "paco---my-ai-assistant", storageBucket: "paco---my-ai-assistant.firebasestorage.app", messagingSenderId:"813461861331", 
-   appId: "1:813461861331:web:9deaf3fb206cb7c05db526" }; 
-  const app = initializeApp(firebaseConfig); 
-  const auth = getAuth(app); 
-  const loginBtn = document.getElementById("loginBtn"); 
-  const emailInput = document.getElementById("email"); 
-  const passwordInput = document.getElementById("password"); 
-  let pacoStarted = false; 
-  loginBtn.addEventListener("click", () => { const email = emailInput.value.trim(); const password = passwordInput.value; 
-  signInWithEmailAndPassword(auth, email, password) .catch((err) => alert("Login failed: " + err.message)); }); 
-  onAuthStateChanged(auth, (user) => { if (user && !pacoStarted) { pacoStarted = true; emailInput.style.display = "none"; passwordInput.style.display = "none"; loginBtn.style.display = "none"; document.querySelector("main").style.display = "block"; startPaco(); } });
-</script>
+  <!-- Skills -->
+  <div id="skillsOverlay" class="overlay hidden">
+    <div class="panel">
+      <h2>Paco's skills</h2>
+      <p class="hint">Hermes writes new skills for itself as it learns how to do things for you. They live in ~/.hermes/skills on your computer.</p>
+      <ul id="skillsList"></ul>
+      <div class="actions">
+        <button id="closeSkills" class="secondary">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,97 @@
+# Paco
+
+Paco is a voice assistant with a face made of ones and zeros. You hold a button (or the space bar), talk, and he answers out loud while his face moves with the words.
+
+His brain is **[Hermes Agent](https://github.com/NousResearch/hermes-agent)** by Nous Research, running on your own computer. Hermes is the part that searches the web, remembers you, runs scheduled jobs, and writes itself new skills as it learns how to do things for you. Paco is the face and voice on top of it.
+
+## How it fits together
+
+```
+ you ──voice──▶  Paco (this web page)  ──text──▶  Hermes Agent (your computer, port 8642)
+     ◀─speech──  face + voice          ◀─answer──  memory, skills, tools, web search
+```
+
+| Part | What it does |
+|---|---|
+| `index.html`, `style.css` | The page |
+| `js/hermes.js` | Talks to Hermes's API server |
+| `js/face.js` | The face: a 3D head rendered as brighter and darker digits |
+| `js/lipsync.js` | Turns letters into mouth shapes ("ah", "ee", "oo", lips closed for m/b/p…) |
+| `js/voice.js` | Listening (browser speech recognition) and talking (ElevenLabs or browser voices) |
+| `js/rain.js`, `js/grid.js` | The background grid of digits |
+| `hermes/SOUL.md` | Paco's personality, for Hermes |
+| `vendor/` | Three.js, the 3D library (bundled so nothing loads from the internet) |
+
+## Setup
+
+### 1. Install Hermes Agent
+
+Windows (PowerShell):
+
+```powershell
+iex (irm https://hermesagent.com/install.ps1)
+```
+
+Mac, Linux or WSL:
+
+```bash
+curl -fsSL https://hermesagent.com/install.sh | bash
+```
+
+The installer walks you through picking an AI model provider. Claude works well.
+
+### 2. Give Hermes Paco's personality
+
+Copy `hermes/SOUL.md` from this folder to `~/.hermes/SOUL.md` (on Windows: `C:\Users\<you>\.hermes\SOUL.md`). This replaces Hermes's default personality everywhere you use Hermes, not just in Paco.
+
+### 3. Turn on Hermes's API server
+
+Add these lines to `~/.hermes/.env`, with your own long random password in place of `make-up-a-long-password`:
+
+```bash
+API_SERVER_ENABLED=true
+API_SERVER_KEY=make-up-a-long-password
+API_SERVER_CORS_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
+```
+
+Then start Hermes:
+
+```bash
+hermes gateway
+```
+
+It should say `API server listening on http://127.0.0.1:8642`.
+
+### 4. Start Paco
+
+Double-click `start-paco.bat` on Windows, or run `./start-paco.sh` on Mac or Linux. Both need Python. They serve this folder at http://localhost:8000 and open it.
+
+### 5. Connect them
+
+In Paco, click ⚙ and paste the same `API_SERVER_KEY` into **Hermes API key**. Click **SAVE & TEST**. You should see "Connected to Hermes."
+
+Hold the mic button and talk. Use Chrome or Edge: other browsers don't support voice input.
+
+## The accent
+
+Browser voices can't really do a Mexican American accent. For that, use ElevenLabs:
+
+1. Make an account at elevenlabs.io and copy your API key.
+2. In their Voice Library, search for a Mexican American English voice you like, add it, and copy its voice ID.
+3. Paste both into Paco's settings.
+
+With ElevenLabs, the lip sync uses ElevenLabs' timing for each letter, so the mouth matches the voice exactly. With browser voices, Paco times the mouth from word boundaries instead, which is close but not exact.
+
+## Self-improvement
+
+Hermes saves what it learns as **skills** in `~/.hermes/skills`. Click 🧠 in Paco to see them. Self-written skills can be wrong, so glance at them now and then. Hermes's own docs cover how to review, edit, or require approval for new skills.
+
+## Safety notes
+
+- Hermes's API key gives full control of Hermes, including running commands on your computer. Keep it private, and keep Hermes on `127.0.0.1` (the default). Don't expose port 8642 to the internet.
+- Paco stores his settings (including the keys) only in your browser's local storage.
+- To use Paco from your phone, put both devices on [Tailscale](https://tailscale.com) rather than opening ports, and add the address you use to `API_SERVER_CORS_ORIGINS`. Voice input on a phone needs an `https://` address (Tailscale Serve can provide one).
+
+## Changing his look
+
+Open `js/face.js`. The head is built from simple shapes in `buildHead()`. Lighting, brightness and contrast are set further down. Colors for each mood are in `js/grid.js`.
