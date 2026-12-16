@@ -4,6 +4,7 @@
 // your memories and its self-written skills on its side.
 
 import { getSettings, conversationName } from './store.js';
+import { extractImages, imageFromToolResult, imageKey } from './media.js';
 
 // Added on top of Hermes's own personality (SOUL.md) for every message,
 // because everything Paco says is read aloud.
@@ -11,7 +12,8 @@ const VOICE_RULES = `You are talking out loud through Paco, a voice assistant wi
 - Keep replies short and conversational, usually 1 to 3 sentences. Go longer only when asked for detail.
 - No markdown, bullet points, headers, code blocks, emoji, tables or links. Say numbers, times and units the way a person would.
 - Don't read out web addresses, file paths or citations. Say what you found in plain words.
-- If you did work with tools, give the result, not a play-by-play of the steps.`;
+- If you did work with tools, give the result, not a play-by-play of the steps.
+- If you make a picture with the image tool, the page shows it by itself. Just say one short, friendly line about it. Never read out the picture's web address or file path.`;
 
 function baseUrl() {
   return getSettings().hermesUrl.replace(/\/+$/, '');
@@ -105,8 +107,12 @@ function finalText(output) {
  * Sends one thing you said to Hermes and waits for the answer.
  * images is an optional list of data: URLs to show Hermes along with the words.
  * onTool(name) is called each time Hermes starts using a tool.
+ * onImage(image) is called the moment Hermes finishes making a picture, so it
+ * can be shown before Hermes has finished talking about it.
+ * Resolves to { reply, images, stoppedShort }; images are the pictures that
+ * were NOT already handed to onImage (ones that only showed up in the reply).
  */
-export async function ask(text, { images = [], onTool, signal } = {}) {
+export async function ask(text, { images = [], onTool, onImage, signal } = {}) {
   const { hermesKey, agentName } = getSettings();
   if (!hermesKey) throw new Error('Add your Hermes API key in Settings first.');
 
@@ -142,6 +148,8 @@ export async function ask(text, { images = [], onTool, signal } = {}) {
   if (!res.ok) throw await errorFrom(res);
 
   const commentaryIds = new Set();
+  const toolNames = new Map(); // call id -> tool name, to know which result is a picture
+  const shown = new Set();     // pictures already handed to onImage
   let streamedText = '';
   let finished = null;
   let failure = null;
@@ -150,8 +158,22 @@ export async function ask(text, { images = [], onTool, signal } = {}) {
     switch (event.type) {
       case 'response.output_item.added': {
         const item = event.item || {};
-        if (item.type === 'function_call' && onTool) onTool(item.name || 'a tool');
+        if (item.type === 'function_call') {
+          toolNames.set(item.call_id, item.name);
+          if (onTool) onTool(item.name || 'a tool');
+        }
         if (item.type === 'message' && item.phase === 'commentary') commentaryIds.add(item.id);
+        break;
+      }
+      case 'response.output_item.done': {
+        const item = event.item || {};
+        if (item.type === 'function_call_output' && toolNames.get(item.call_id) === 'image_generate') {
+          const made = imageFromToolResult(item.output);
+          if (made && !shown.has(imageKey(made))) {
+            shown.add(imageKey(made));
+            if (onImage) onImage(made);
+          }
+        }
         break;
       }
       case 'response.output_text.delta':
@@ -174,7 +196,12 @@ export async function ask(text, { images = [], onTool, signal } = {}) {
   });
 
   if (failure) throw new Error(failure);
-  const reply = (finished && finalText(finished.output)) || streamedText.trim();
+  const raw = (finished && finalText(finished.output)) || streamedText.trim();
+  // Pictures mentioned in the reply come out of the text, so they are shown
+  // instead of being read aloud as a web address or file path.
+  const found = extractImages(raw);
+  const extra = found.images.filter((image) => !shown.has(imageKey(image)));
+  const reply = found.text || (found.images.length || shown.size ? 'Here you go.' : '');
   if (!reply) throw new Error("Hermes didn't send an answer back.");
-  return { reply, stoppedShort: finished?.status === 'incomplete' };
+  return { reply, images: extra, stoppedShort: finished?.status === 'incomplete' };
 }

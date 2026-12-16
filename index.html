@@ -37,7 +37,7 @@
         <input id="textInput" type="text" placeholder="...or type to Paco" />
         <button id="sendBtn" type="submit">SEND</button>
       </form>
-      <p class="hint">On a computer, you can also hold the space bar to talk. To show Paco a picture, tap 📎, paste a screenshot (Ctrl+V) or drag one in. Then type or talk about it.</p>
+      <p class="hint">On a computer, you can also hold the space bar to talk. To show Paco a picture, tap 📎, paste a screenshot (Ctrl+V) or drag one in. Then type or talk about it. You can also ask Paco to draw or make a picture.</p>
     </div>
   </main>
 
@@ -85,6 +85,17 @@
       <ul id="skillsList"></ul>
       <div class="actions">
         <button id="closeSkills" class="secondary">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Picture viewer -->
+  <div id="viewer" class="overlay hidden">
+    <div class="viewerBox">
+      <img id="viewerImg" alt="" />
+      <div class="actions">
+        <a id="viewerSave" class="button" download="paco-picture.png" target="_blank" rel="noopener">SAVE</a>
+        <button id="closeViewer" class="secondary">CLOSE</button>
       </div>
     </div>
   </div>

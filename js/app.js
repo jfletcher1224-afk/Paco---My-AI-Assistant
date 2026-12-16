@@ -47,12 +47,61 @@ function log(kind, text, pictures = []) {
       const img = document.createElement('img');
       img.src = url;
       img.alt = 'A picture you sent';
+      img.title = 'Click to enlarge';
+      img.addEventListener('click', () => openViewer(url));
       row.appendChild(img);
     }
     line.appendChild(row);
   }
   transcriptEl.appendChild(line);
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
+}
+
+// ---------- Pictures Paco makes ----------
+const viewer = $('viewer');
+const viewerImg = $('viewerImg');
+const viewerSave = $('viewerSave');
+
+function openViewer(url) {
+  viewerImg.src = url;
+  viewerSave.href = url;
+  let readable = url;
+  try { readable = decodeURIComponent(url); } catch { /* keep it as it is */ }
+  const guess = (readable.match(/^data:image\/(\w+)/) || readable.match(/\.(png|jpe?g|gif|webp)(?:[?#]|$)/i) || [])[1];
+  viewerSave.download = `paco-picture.${(guess || 'png').toLowerCase().replace('jpeg', 'jpg')}`;
+  viewer.classList.remove('hidden');
+}
+function closeViewer() { viewer.classList.add('hidden'); }
+$('closeViewer').addEventListener('click', closeViewer);
+viewer.addEventListener('click', (e) => { if (e.target === viewer) closeViewer(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeViewer(); });
+
+/** Shows pictures Hermes made, as a row in the chat. Click one to enlarge it. */
+function showPictures(images) {
+  if (!images.length) return;
+  const row = document.createElement('div');
+  row.className = 'made';
+  const toBottom = () => { transcriptEl.scrollTop = transcriptEl.scrollHeight; };
+  for (const image of images) {
+    const img = document.createElement('img');
+    img.alt = image.alt || 'A picture Paco made';
+    img.title = 'Click to enlarge';
+    img.addEventListener('load', toBottom);
+    img.addEventListener('click', () => openViewer(image.url));
+    img.addEventListener('error', () => {
+      const note = document.createElement('div');
+      note.className = 'tool';
+      note.textContent = image.local
+        ? `Paco made a picture, but I couldn't open it from here. It's saved at ${image.label}`
+        : `Paco made a picture, but it wouldn't load. Its address is ${image.label}`;
+      img.replaceWith(note);
+      toBottom();
+    });
+    img.src = image.url;
+    row.appendChild(img);
+  }
+  transcriptEl.appendChild(row);
+  toBottom();
 }
 
 function showError(message) {
@@ -110,14 +159,16 @@ async function sendToPaco(text) {
   log('you', text || '(sent a picture)', pictures);
   setState('thinking');
   try {
-    const { reply, stoppedShort } = await ask(text || DEFAULT_PICTURE_PROMPT, {
+    const { reply, images: laterPictures, stoppedShort } = await ask(text || DEFAULT_PICTURE_PROMPT, {
       images: pictures,
+      onImage: (image) => showPictures([image]), // the moment it's made, before Paco finishes talking
       onTool: (name) => {
         const what = TOOL_NAMES[name] || `using ${name.replace(/_/g, ' ')}`;
         log('tool', `…${what}`);
         setState('thinking', `${what.toUpperCase()}…`);
       },
     });
+    showPictures(laterPictures); // any that only showed up in the reply text
     log('paco', reply);
     if (stoppedShort) log('tool', '(Hermes hit its step limit, so this answer may be partial.)');
     setState('speaking');

@@ -17,6 +17,8 @@ His brain is **[Hermes Agent](https://github.com/NousResearch/hermes-agent)** by
 | `js/hermes.js` | Talks to Hermes's API server |
 | `js/face.js` | The face: a 3D head rendered as brighter and darker digits |
 | `js/lipsync.js` | Turns letters into mouth shapes ("ah", "ee", "oo", lips closed for m/b/p…) |
+| `js/media.js` | Finds the pictures Hermes made in its replies, so they're shown and not read aloud |
+| `serve.py` | Runs the page on your computer, and hands it pictures Hermes saved on disk |
 | `js/attach.js` | Adding pictures and screenshots (button, paste, drag and drop) and shrinking them before they're sent |
 | `js/voice.js` | Listening (browser speech recognition) and talking (ElevenLabs or browser voices) |
 | `js/rain.js`, `js/grid.js` | The background grid of digits |
@@ -79,6 +81,20 @@ Three ways to add a picture: tap the 📎 button, paste with **Ctrl+V** (on Wind
 
 Paco shrinks each picture before sending (longest side 1600 pixels, saved as JPG), because Hermes refuses requests over 10 MB. Hermes then passes the pictures to whichever AI model it's set to use. If that model can't see images, Hermes tries to describe them with its own vision tool first, which depends on how your Hermes is set up. If Paco says he can't see the picture, switch Hermes to a model that supports images with `hermes model`.
 
+## Making pictures
+
+Paco can make pictures: ask "draw me a lowrider at sunset" and it appears in the chat while the status says MAKING AN IMAGE. Click it to see it big, and use SAVE to keep it. This is Hermes's image tool, which needs a picture maker set up once:
+
+1. In a normal (not admin) PowerShell, run `hermes tools`. Choose **Image Generation**, then a provider, and give Hermes its key when it asks. [FAL.ai](https://fal.ai) is the simplest (it asks for a `FAL_KEY`); OpenAI (`OPENAI_API_KEY`) or a Nous subscription also work. These services charge per picture.
+2. Restart the gateway: `hermes gateway restart`.
+3. Ask Paco for a picture.
+
+If Paco says he can't make pictures, step 1 isn't done yet. If he says he made one but can't open it from here, see the note below.
+
+Some providers (OpenAI's, for one) save the picture as a file on your computer. A web page can't open those on its own, so Paco's own server (`serve.py`) hands them over, but only picture files (png, jpg, gif, webp) inside the `cache` folder of your Hermes folder. If your Hermes folder is somewhere unusual, set the `HERMES_HOME` environment variable to it before starting Paco. This only works when Paco is started with `start-paco.bat` (or `serve.py`), not another web server.
+
+Adding a picture and asking for a new one works too ("make one like this, but at night"): Hermes's AI can see your picture and describe it to the picture maker. I haven't confirmed that Hermes can edit your exact upload pixel for pixel through its web API, so don't count on "change this one picture."
+
 ## The accent
 
 No browser has a Mexican American English voice, so the free built-in voices will always sound off. Two ways to improve it:
@@ -107,6 +123,7 @@ Hermes saves what it learns as **skills** in the `skills` folder inside your Her
 
 - Hermes's API key gives full control of Hermes, including running commands on your computer. Keep it private, and keep Hermes on `127.0.0.1` (the default). Don't expose port 8642 to the internet.
 - Paco stores his settings (including the keys) only in your browser's local storage.
+- `serve.py` only answers on this computer (`127.0.0.1`), and only for picture files inside your Hermes `cache` folder (links are followed first, so they can't point outside it), and only to requests that name `localhost` or `127.0.0.1`.
 - To use Paco from your phone, put both devices on [Tailscale](https://tailscale.com) rather than opening ports, and add the address you use to `API_SERVER_CORS_ORIGINS`. Voice input on a phone needs an `https://` address (Tailscale Serve can provide one).
 
 ## Changing his look
